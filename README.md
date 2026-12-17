@@ -74,26 +74,26 @@ docker run --rm bond-ytm-service:local --face 1000 --coupon 8 --m 2 --years 5 --
 
 Аргументы командной строки передаются контейнеру как аргументы `ENTRYPOINT`.
 
-### Запуск опубликованного образа из GHCR
+### Запуск опубликованного образа
 
 ```bash
-docker pull ghcr.io/serafimchereshnikov224/bond-ytm-service:1.0.0
-docker run --rm ghcr.io/serafimchereshnikov224/bond-ytm-service:1.0.0 \
+docker pull ghcr.io/serafimchereshnikov224/bond-ytm-service:1.1.0
+docker run --rm ghcr.io/serafimchereshnikov224/bond-ytm-service:1.1.0 \
   --face 1000 --coupon 8 --m 2 --years 5 --price 950 --tax 13
 ```
 
-Если образ в GHCR приватный, перед `pull` нужна авторизация: `echo $GITHUB_TOKEN | docker login ghcr.io -u <username> --password-stdin`.
+Образ публикуется в GitHub Container Registry: `ghcr.io/serafimchereshnikov224/bond-ytm-service`. Пакет публичный, `docker login` не требуется.
 
 ### Теги образа
 
-Образ публикуется в GitHub Container Registry (`ghcr.io/<owner>/bond-ytm-service`), теги формирует `docker/metadata-action`:
+Теги формирует `docker/metadata-action`:
 
 | Тег | Когда присваивается |
 | --- | --- |
-| `1.0.0`, `1.0` | push git-тега `v1.0.0` (semver) |
+| `1.1.0`, `1.1` | push git-тега `v1.1.0` |
 | `latest`, `main` | push в `main` |
 | `develop` | push в `develop` |
-| `sha-<short sha>` | каждый push (уникальная привязка к коммиту) |
+| `sha-<short sha>` | каждый push |
 
 ## CI/CD
 
@@ -101,4 +101,4 @@ docker run --rm ghcr.io/serafimchereshnikov224/bond-ytm-service:1.0.0 \
 
 - `build-and-test` — сборка и тесты на каждый push в `main`/`develop`, pull request и ручной запуск, кэш Maven-зависимостей, артефакт сборки;
 - `release` — публикация jar в GitHub Release по тегу `v*.*.*`;
-- `docker-image` — после успешных тестов собирает образ из `Dockerfile` (multistage), тегирует через `docker/metadata-action`, логинится в GHCR (`docker/login-action`, `GITHUB_TOKEN`) и пушит (`docker/build-push-action`), затем проверяет опубликованный образ smoke-тестом (`docker run ... --json`). Выполняется на push (ветки `main`/`develop`, теги `v*.*.*`) и `workflow_dispatch`; на pull request не запускается.
+- `docker-image` — после успешных тестов собирает образ из `Dockerfile`, назначает теги через `docker/metadata-action`, логинится в GHCR через `docker/login-action` с `GITHUB_TOKEN`, пушит через `docker/build-push-action` и проверяет опубликованный образ smoke-тестом. Выполняется на push в `main`/`develop`, push тегов `v*.*.*` и `workflow_dispatch`; на pull request не запускается.
