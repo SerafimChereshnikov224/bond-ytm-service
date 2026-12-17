@@ -55,7 +55,50 @@ mvn clean verify
 
 Требуется JDK 21.
 
+## Docker
+
+`Dockerfile` использует multistage build:
+
+- `build` — `maven:3.9-eclipse-temurin-21`: загрузка зависимостей, сборка `mvn clean package`;
+- `runtime` — `eclipse-temurin:21-jre-alpine`: только JRE и `bond-ytm-service.jar`, запуск от непривилегированного пользователя `app`, точка входа — `java -jar /app/app.jar`.
+
+Исходники, Maven и JDK в финальный образ не попадают.
+
+### Локальная сборка и запуск
+
+```bash
+docker build -t bond-ytm-service:local .
+docker run --rm bond-ytm-service:local --face 1000 --coupon 8 --m 2 --years 5 --price 950 --tax 13
+docker run --rm bond-ytm-service:local --face 1000 --coupon 8 --m 2 --years 5 --price 950 --tax 13 --json
+```
+
+Аргументы командной строки передаются контейнеру как аргументы `ENTRYPOINT`.
+
+### Запуск опубликованного образа из GHCR
+
+```bash
+docker pull ghcr.io/serafimchereshnikov224/bond-ytm-service:1.0.0
+docker run --rm ghcr.io/serafimchereshnikov224/bond-ytm-service:1.0.0 \
+  --face 1000 --coupon 8 --m 2 --years 5 --price 950 --tax 13
+```
+
+Если образ в GHCR приватный, перед `pull` нужна авторизация: `echo $GITHUB_TOKEN | docker login ghcr.io -u <username> --password-stdin`.
+
+### Теги образа
+
+Образ публикуется в GitHub Container Registry (`ghcr.io/<owner>/bond-ytm-service`), теги формирует `docker/metadata-action`:
+
+| Тег | Когда присваивается |
+| --- | --- |
+| `1.0.0`, `1.0` | push git-тега `v1.0.0` (semver) |
+| `latest`, `main` | push в `main` |
+| `develop` | push в `develop` |
+| `sha-<short sha>` | каждый push (уникальная привязка к коммиту) |
+
 ## CI/CD
 
-`.github/workflows/ci-cd.yml`: сборка и тесты на каждый push в `main`/`develop` и pull request,
-кэш Maven-зависимостей, артефакт сборки и публикация jar в GitHub Release по тегу `v*.*.*`.
+`.github/workflows/ci-cd.yml`:
+
+- `build-and-test` — сборка и тесты на каждый push в `main`/`develop`, pull request и ручной запуск, кэш Maven-зависимостей, артефакт сборки;
+- `release` — публикация jar в GitHub Release по тегу `v*.*.*`;
+- `docker-image` — после успешных тестов собирает образ из `Dockerfile` (multistage), тегирует через `docker/metadata-action`, логинится в GHCR (`docker/login-action`, `GITHUB_TOKEN`) и пушит (`docker/build-push-action`), затем проверяет опубликованный образ smoke-тестом (`docker run ... --json`). Выполняется на push (ветки `main`/`develop`, теги `v*.*.*`) и `workflow_dispatch`; на pull request не запускается.
